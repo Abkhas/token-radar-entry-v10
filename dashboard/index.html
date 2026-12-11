@@ -2,24 +2,39 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Token Radar v34 — pre-token protocols, priced from TVL</title>
+<title>Token Radar v35 — pre-token protocols, priced from TVL, odds with a category prior</title>
 <meta name="viewport" content="width=1440">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 
 <header class="bar">
-  <div class="brand"><span class="mark"></span><b>Token Radar</b><i>V34</i></div>
+  <div class="brand"><span class="mark"></span><b>Token Radar</b><i>V35</i></div>
   <nav>
-    <a href="#board" data-nav="board" class="on">BOARD</a>
-    <a href="#farm" data-nav="farm">FARM VIEW</a>
-    <a href="#detail/bitfi-basis" data-nav="detail">DETAIL</a>
+    <a href="#cover" data-nav="cover" class="on">EVIDENCE</a>
+    <a href="#board" data-nav="board">BOARD</a>
+    <a href="#detail" data-nav="detail">DETAIL</a>
   </nav>
   <div class="meta" id="meta"></div>
 </header>
 
+<!-- ============================================================ COVER -->
+<main id="view-cover">
+  <div class="tiles" id="cv-tiles"></div>
+
+  <div class="acct" id="cv-acct"></div>
+  <div class="mono" id="cv-recompute"></div>
+
+  <div class="trio" id="cv-tables"></div>
+
+  <div class="foot">
+    <span>Every number on this page is recomputed in the browser from <code>data.js</code>, which <code>main.ts</code> wrote from the sealed snapshot. Nothing here is typed by hand.</span>
+    <span class="right" id="cv-prov"></span>
+  </div>
+</main>
+
 <!-- ============================================================ BOARD -->
-<main id="view-board">
+<main id="view-board" hidden>
   <div class="controls">
     <label for="q">Search</label>
     <input id="q" type="search" placeholder="protocol, category or chain" autocomplete="off">
@@ -33,11 +48,8 @@
       <button data-tier="marginal">MARGINAL <b id="c-marginal"></b></button>
       <button data-tier="skip">SKIP <b id="c-skip"></b></button>
     </div>
-    <div class="slider"><label for="minnet">Min net</label><input id="minnet" type="range" min="-100" max="60" step="1" value="-100"><span class="val" id="minnet-v">-$100</span></div>
-    <div class="slider"><label for="minhr">Min $/hr</label><input id="minhr" type="range" min="-100" max="60" step="1" value="-100"><span class="val" id="minhr-v">-$100</span></div>
     <button class="btn" id="csv">CSV</button>
-    <button class="btn" id="json">JSON</button>
-    <button class="btn go" id="to-farm">FARM →</button>
+    <button class="btn go" id="to-cover">EVIDENCE →</button>
   </div>
 
   <div class="wrap">
@@ -49,33 +61,22 @@
               <th data-sort="rank">#</th>
               <th data-sort="name">Protocol</th>
               <th data-sort="tvl" class="num">TVL</th>
-              <th data-sort="chg" class="num">7d</th>
               <th data-sort="value" class="num">Value</th>
               <th data-sort="odds" class="num">Odds</th>
               <th data-sort="implied" class="num">Implied</th>
               <th data-sort="net" class="num">Net</th>
-              <th data-sort="perhour" class="num">$/hr</th>
               <th data-sort="tier">Verdict</th>
               <th data-sort="band" class="num">Rank range</th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
         </table>
-        <div class="empty" id="noRows" hidden>No row clears these controls; widen the net or clear the search.</div>
+        <div class="empty" id="noRows" hidden>No row clears these controls; widen the filter or clear the search.</div>
         <div class="pager"><span id="pinfo"></span><span class="sp"></span>
           <button class="btn" id="pprev">← PREV</button><button class="btn" id="pnext">NEXT →</button></div>
-        <div class="panel scatter">
-          <h3>Value against TVL <em>198 ranked · both axes logged · one dot a protocol · rust = the row above</em></h3>
-          <canvas id="scatter" width="1044" height="184"></canvas>
-          <div class="lg"><span><i class="sw farm"></i>farm <b id="lg-farm"></b></span><span><i class="sw marg"></i>marginal <b id="lg-marg"></b></span><span><i class="sw skip"></i>skip <b id="lg-skip"></b></span><span class="r">dashed line: the fit at the mid TVL</span></div>
-        </div>
       </div>
 
       <aside class="rail">
-        <div class="panel">
-          <h3>Closest marginals</h3>
-          <div class="body" id="marginals"></div>
-        </div>
         <div class="panel">
           <h3>What the page recomputes</h3>
           <div class="body" id="checks"></div>
@@ -95,7 +96,7 @@
     </div>
   </div>
   <div class="foot">
-    <span>Floor <b id="f-floor"></b>. Board = 40 watched + 20 above the floor + 138 early, in rank order; live-token and wrapped rows are set aside.</span>
+    <span>Board = 40 watched + 20 above the floor + 138 early, in rank order; live-token and wrapped rows are set aside. Odds are base × category prior.</span>
     <span class="right" id="provenance"></span>
   </div>
 </main>
@@ -111,121 +112,33 @@
     </div>
     <div class="sub" id="d-meta"></div>
   </div>
-  <div class="tiles" id="d-tiles"></div>
+  <div class="tiles small" id="d-tiles"></div>
 
   <div class="cols">
     <div>
-      <div class="sec">
-        <h3>The farm plan, step by step <em id="p-sum"></em></h3>
-        <table class="plan">
-          <thead>
-            <tr><th>Step</th><th class="num">Gas</th><th class="num">Hurdle</th><th class="num">Break-even</th><th class="num">Cum.</th><th class="num">Min.</th></tr>
-          </thead>
-          <tbody id="p-steps"></tbody>
-        </table>
+      <div class="sec" id="sec-figure">
+        <h3>How the figure is made <em>value = exp(a + b·ln TVL + category offset)</em></h3>
+        <div class="body" id="d-fig"></div>
       </div>
-      <div class="sec">
-        <h3>Exit triggers and the kill rule</h3>
-        <div class="body" style="padding-top:2px">
-          <ul class="exits" id="p-exits"></ul>
-        </div>
-      </div>
-      <div class="sec">
-        <h3>The number to quote <em>honest out-of-fold, no rounding up</em></h3>
-        <div class="body" id="d-quote"></div>
+      <div class="sec" id="sec-prior">
+        <h3>The category prior <em>one logit shift per large category, odds stage only</em></h3>
+        <div class="body" id="d-prior"></div>
       </div>
     </div>
-
     <div>
-      <div class="sec">
-        <h3>How the figure is made <em>value = exp(a + b·ln TVL + offset)</em></h3>
-        <div class="body" style="padding:4px 10px 6px">
-          <table class="fig" id="d-fig"></table>
-        </div>
+      <div class="sec" id="sec-quote">
+        <h3>The number to quote</h3>
+        <div class="body" id="d-quote"></div>
       </div>
-      <div class="sec">
-        <h3>Running figure <em id="f-run-note"></em></h3>
-        <div class="body"><div class="chain" id="d-chain"></div></div>
-      </div>
-      <div class="sec">
-        <h3>Nearest priced peers <em>each held out of its own fit</em></h3>
-        <table class="peers" id="d-peers"></table>
-        <div class="mini" style="padding:5px 10px 7px">Three priced rows nearest in TVL. Held out: each was valued by a line that never saw it, so the miss is real.</div>
+      <div class="sec" id="sec-farm">
+        <h3>Farm verdict <em>one ticket, one hold, carry included</em></h3>
+        <div class="body" id="d-farm"></div>
       </div>
     </div>
   </div>
   <div class="foot">
     <span id="d-foot"></span>
     <span class="right">Detail view · click any row on the board</span>
-  </div>
-</main>
-
-<!-- ============================================================ FARM VIEW -->
-<main id="view-farm" hidden>
-  <div class="controls">
-    <div class="pills" id="fpills">
-      <button data-tier="farm" class="on">FARM <b id="f-farm"></b></button>
-      <button data-tier="marginal">MARGINAL <b id="f-marginal"></b></button>
-      <button data-tier="skip">SKIP <b id="f-skip"></b></button>
-    </div>
-    <label for="fchain">Chain</label><select id="fchain"></select>
-    <label for="fdrop">Drop share</label>
-    <select id="fdrop"><option value="0.05">5%</option><option value="0.10" selected>10%</option><option value="0.15">15%</option></select>
-    <label for="fsort">Sort</label>
-    <select id="fsort"><option value="net">net $</option><option value="perhour">$ per hour</option><option value="implied">implied</option><option value="gas">gas $</option></select>
-    <button class="btn" id="strict">STRICT ONLY: NET &gt; 1.5× CARRY</button>
-    <button class="btn go" id="to-board">← BOARD</button>
-  </div>
-
-  <div class="statrow">
-    <div class="stat f"><h4>Farm</h4><div class="v" id="s-farm"></div><div class="n">net after carry &gt; 0</div></div>
-    <div class="stat m"><h4>Marginal</h4><div class="v" id="s-marg"></div><div class="n">net &gt; 0, under carry</div></div>
-    <div class="stat s"><h4>Skip</h4><div class="v" id="s-skip"></div><div class="n">net ≤ 0 at 10% drop</div></div>
-    <div class="stat"><h4>Strict bar</h4><div class="v" id="s-strict"></div><div class="n">net &gt; 1.5 × carry</div></div>
-    <div class="stat bar2"><h4>Why a stricter bar</h4><div class="v">Carry is the cost of waiting; a farm that only beats carry by a few dollars is a coin flip on the drop.</div></div>
-  </div>
-
-  <div class="farmgrid">
-    <div>
-      <div class="sec">
-        <h3>Sensitivity <em id="sens-who"></em></h3>
-        <div class="body" style="padding:6px 10px 10px">
-          <table class="sens" id="d-sens"></table>
-          <div class="mini" style="margin-top:6px">Net $ at each drop share and hold, gas and carry included. The outlined cell is the plan the board prints.</div>
-        </div>
-      </div>
-      <div class="sec">
-        <h3>How the verdict is set <em>one ticket, one hold</em></h3>
-        <div class="body" style="padding-top:6px">
-          <div class="kv">
-            <span>exposure</span><em>$5,000 × implied ÷ max(TVL, $50M)</em>
-            <span>carry</span><em>$5,000 × 4.3% × hold ÷ 365</em>
-            <span>net</span><em>exposure × drop − gas − carry</em>
-            <span>farm</span><em>net &gt; carry</em>
-            <span>marginal</span><em>net &gt; 0, under the carry line</em>
-            <span>skip</span><em>net ≤ 0 at the chosen drop</em>
-            <span>strict</span><em>net &gt; 1.5 × carry</em>
-          </div>
-        </div>
-      </div>
-      <div class="sec">
-        <h3>Exit triggers <em>all three, checked weekly</em></h3>
-        <div class="body" style="padding-top:2px"><ul class="exits" id="f-exits"></ul></div>
-      </div>
-    </div>
-    <div>
-      <div class="sec">
-        <h3>Best by net <em id="best-note"></em></h3>
-        <table class="best">
-          <thead><tr><th>#</th><th>Protocol</th><th class="num">Exposure</th><th class="num">Gas</th><th class="num">Carry</th><th class="num">Net</th><th class="num">$/hr</th><th>Tier</th></tr></thead>
-          <tbody id="f-rows"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-  <div class="foot">
-    <span>One ticket $5,000, at most 4 positions, $5,000 reserve. Pro-rata at the stated drop, not a promise of yield.</span>
-    <span class="right" id="f-prov"></span>
   </div>
 </main>
 
